@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>הדרך למיליון</title>
+  <meta name="description" content="ניהול פיננסי אישי ועסקי — הדרך ל-1,000,000 ש״ח">
+  <meta name="theme-color" content="#16223A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="למיליון">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <nav class="sidenav" aria-label="תפריט ראשי">
+      <div class="brand"><div class="mark">הדרך<br><b>למיליון</b></div><div class="sub">PERSONAL · BUSINESS</div></div>
+      <div id="sidenav-items" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="spacer"></div>
+      <button class="navbtn small" data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>הגדרות וגיבוי</span></button>
+    </nav>
+    <main class="main" id="main"></main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="ניווט"></nav>
+  <input type="file" id="file-in" accept=".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" multiple hidden>
+  <input type="file" id="backup-in" accept=".json,application/json" hidden>
+  <script src="vendor/xlsx.full.min.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/importer.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
