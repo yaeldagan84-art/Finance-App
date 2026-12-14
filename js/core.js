@@ -181,7 +181,9 @@
     memory: {},
     milestones: defaultMilestones(),
     calc: { extraDeposit: 0, cutExpenses: 0, rate: null, deposit: null },
-    onboarded: false
+    onboarded: false,
+    updatedAt: 0,      // last local change (ms) — used for sync merge
+    deleted: {}        // tombstones: record id -> deletion time (ms)
   });
 
   // ---------- store ----------
@@ -200,24 +202,44 @@
           this.state.settings.investSplit = Object.assign({ brokerage: 60, hishtalmut: 40 }, (s.settings || {}).investSplit);
           this.state.assets = Object.assign(d.assets, s.assets || {});
           this.state.calc = Object.assign(d.calc, s.calc || {});
+          this.state.deleted = s.deleted || {};
         } else this.state = defaultState();
       } catch (e) { console.error(e); this.state = defaultState(); }
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       return this.state;
     },
-    save() {
+    /** persist locally; `silent` = state came from sync (don't bump the clock or push back) */
+    save(opts = {}) {
       const s = this.state;
       s.snapshots[curMonth()] = Math.round(Fin.netWorth(s));
+      if (!opts.silent) s.updatedAt = Date.now();
       try { localStorage.setItem(KEY, JSON.stringify(s)); }
       catch (e) { console.error(e); global.UI && UI.toast('שגיאה בשמירה — ייתכן שהאחסון מלא'); }
+      if (!opts.silent && this.onChange) this.onChange();
     },
-    reset() { this.state = defaultState(); this.save(); },
+    /** replace the whole state with a merged one coming from the cloud */
+    replace(next) {
+      this.state = next;
+      this.save({ silent: true });
+    },
+    markDeleted(...ids) { const now = Date.now(); ids.forEach((id) => { if (id) this.state.deleted[id] = now; }); },
+    reset() {
+      // keep tombstones for everything that existed, so other devices drop it too
+      const old = this.state || defaultState();
+      const deleted = Object.assign({}, old.deleted);
+      const now = Date.now();
+      ['incomes', 'deposits', 'expenses'].forEach((k) => (old[k] || []).forEach((r) => { deleted[r.id] = now; }));
+      this.state = defaultState();
+      this.state.deleted = deleted;
+      this.save();
+    },
     exportJSON() { return JSON.stringify(this.state, null, 2); },
     importJSON(txt) {
       const s = JSON.parse(txt);
       if (!s || typeof s !== 'object' || !s.settings) throw new Error('bad file');
       localStorage.setItem(KEY, JSON.stringify(s));
       this.load();
+      this.save();
     }
   };
 

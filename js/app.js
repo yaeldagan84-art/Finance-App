@@ -25,6 +25,7 @@
     up: '<path d="M7 17L17 7M9 7h8v8"/>',
     down: '<path d="M7 7l10 10M17 9v8H9"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+    cloud: '<path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.2 4.5 4.5 0 0 0 7 18z"/>',
     wallet: '<path d="M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7z"/><path d="M3 7l12-3v3"/><circle cx="16.5" cy="13.5" r="1.2"/>'
   };
   const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${I[n]}</svg>`;
@@ -187,8 +188,8 @@
     document.getElementById('v-extra').textContent = '+' + ils(extra);
     document.getElementById('v-cut').textContent = '+' + ils(cut);
     document.getElementById('v-rate').textContent = rate + '%';
-    s.calc = { deposit: dep, extraDeposit: extra, cutExpenses: cut, rate };
-    clearTimeout(updateCalc._t); updateCalc._t = setTimeout(save, 400);
+    const nc = { deposit: dep, extraDeposit: extra, cutExpenses: cut, rate };
+    if (JSON.stringify(nc) !== JSON.stringify(s.calc)) { s.calc = nc; clearTimeout(updateCalc._t); updateCalc._t = setTimeout(save, 400); }
 
     const base = Fin.project(nw, dep, rate, goal);
     const scen = Fin.project(nw, dep + extra + cut, rate, goal);
@@ -430,11 +431,11 @@
     const business = m.querySelector('#in-biz').checked;
     const apply = m.querySelector('#in-apply').checked;
     const alloc = Fin.split(s, amount, business, Fin.yearHishtalmut(s, date.slice(0, 4)));
-    const inc = { id: uid(), date, amount, source: m.querySelector('#in-src').value, client: m.querySelector('#in-client').value.trim(), business, alloc, applied: apply };
+    const inc = { id: uid(), u: Date.now(), date, amount, source: m.querySelector('#in-src').value, client: m.querySelector('#in-client').value.trim(), business, alloc, applied: apply };
     s.incomes.push(inc);
     if (apply) {
-      if (alloc.brokerage > 0) { s.deposits.push({ id: uid(), date, channel: 'brokerage', amount: alloc.brokerage, incomeId: inc.id, note: 'מפיצול הכנסה' }); s.assets.brokerage = (+s.assets.brokerage || 0) + alloc.brokerage; }
-      if (alloc.hishtalmut > 0) { s.deposits.push({ id: uid(), date, channel: 'hishtalmut', amount: alloc.hishtalmut, incomeId: inc.id, note: 'מפיצול הכנסה' }); s.assets.hishtalmut = (+s.assets.hishtalmut || 0) + alloc.hishtalmut; }
+      if (alloc.brokerage > 0) { s.deposits.push({ id: uid(), u: Date.now(), date, channel: 'brokerage', amount: alloc.brokerage, incomeId: inc.id, note: 'מפיצול הכנסה' }); s.assets.brokerage = (+s.assets.brokerage || 0) + alloc.brokerage; }
+      if (alloc.hishtalmut > 0) { s.deposits.push({ id: uid(), u: Date.now(), date, channel: 'hishtalmut', amount: alloc.hishtalmut, incomeId: inc.id, note: 'מפיצול הכנסה' }); s.assets.hishtalmut = (+s.assets.hishtalmut || 0) + alloc.hishtalmut; }
     }
     s.settings.autoBalances = apply; s.onboarded = true;
     save(); UI.close(); render();
@@ -445,6 +446,7 @@
     const s = S(), inc = s.incomes.find((i) => i.id === id); if (!inc) return;
     if (!confirm('למחוק את ההכנסה? הפקדות שנוצרו ממנה יבוטלו גם הן.')) return;
     s.deposits.filter((d) => d.incomeId === id).forEach((d) => { if (d.channel in s.assets) s.assets[d.channel] = Math.max(0, (+s.assets[d.channel] || 0) - d.amount); });
+    Store.markDeleted(id, ...s.deposits.filter((d) => d.incomeId === id).map((d) => d.id));
     s.deposits = s.deposits.filter((d) => d.incomeId !== id);
     s.incomes = s.incomes.filter((i) => i.id !== id);
     save(); render();
@@ -569,7 +571,7 @@
 
   function saveReview() {
     const s = S(), r = App.review; if (!r) return;
-    const add = r.rows.filter((x) => x.include && !s.expenses.some((e) => e.key === x.key)).map((x) => ({ id: uid(), date: x.date, merchant: x.merchant, amount: x.amount, category: x.category, key: x.key }));
+    const add = r.rows.filter((x) => x.include && !s.expenses.some((e) => e.key === x.key)).map((x) => ({ id: uid(), u: Date.now(), date: x.date, merchant: x.merchant, amount: x.amount, category: x.category, key: x.key }));
     s.expenses.push(...add);
     s.onboarded = true;
     const months = add.map((x) => monthKey(x.date)).sort();
@@ -738,13 +740,14 @@
       <div class="divider" style="margin-top:22px"></div>
       <div class="label" style="margin-bottom:10px">גיבוי ונתונים</div>
       <div class="row wrap">
+        <button class="btn sm" data-action="sync-panel">${icon('cloud')} סנכרון בין מכשירים</button>
         <button class="btn sm" data-action="export">ייצוא גיבוי (JSON)</button>
         <button class="btn sm" data-action="import-backup">שחזור מגיבוי</button>
         <button class="btn sm" data-action="demo">טעינת נתוני דוגמה</button>
         <button class="btn sm" data-action="reset-roadmap">איפוס מפת הדרכים</button>
         <button class="btn sm danger" data-action="reset">מחיקת כל הנתונים</button>
       </div>
-      <div class="muted tiny" style="margin-top:10px">הנתונים נשמרים במכשיר בלבד (אחסון מקומי). מומלץ לייצא גיבוי מדי פעם.</div>`);
+      <div class="muted tiny" style="margin-top:10px">הנתונים נשמרים במכשיר, ואם הסנכרון מופעל — גם בענן (Supabase) ומתעדכנים בכל המכשירים. מומלץ לייצא גיבוי מדי פעם.</div>`);
   }
 
   function stageEditModal(id) {
@@ -756,6 +759,89 @@
         <label class="field full"><span>תיאור</span><textarea class="input" id="se-d" rows="4">${esc(st.desc)}</textarea></label>
       </div>
       <div class="modal-f"><button class="btn primary" data-action="save-stage" data-stage="${id}">שמירה</button><button class="btn ghost" data-action="close">ביטול</button></div>`);
+  }
+
+  // ======================================================================
+  // CLOUD SYNC (Supabase)
+  // ======================================================================
+  const SYNC_LABEL = { off: 'סנכרון כבוי', signedout: 'לא מחוברת', syncing: 'מסנכרן…', synced: 'מסונכרן', offline: 'אין חיבור — יסונכרן בהמשך', error: 'שגיאת סנכרון' };
+  function syncBadge() {
+    return `<button class="iconbtn sync-badge" data-action="sync-panel" data-status="${Sync.status}" aria-label="${SYNC_LABEL[Sync.status]}" title="${SYNC_LABEL[Sync.status]}">${icon('cloud')}<i class="sdot"></i></button>`;
+  }
+  function onSyncStatus(st) {
+    document.querySelectorAll('.sync-badge').forEach((b) => { b.dataset.status = st; b.title = SYNC_LABEL[st]; b.setAttribute('aria-label', SYNC_LABEL[st]); });
+    const live = document.getElementById('sync-live');
+    if (live) live.innerHTML = syncStatusHTML();
+  }
+  function syncStatusHTML() {
+    const st = Sync.status;
+    const cls = st === 'synced' ? 'good' : st === 'error' ? 'bad' : st === 'offline' ? 'warn' : '';
+    return `<span class="chip ${cls}">${SYNC_LABEL[st]}</span>${Sync.lastSync ? ` <span class="muted tiny">סנכרון אחרון: ${Sync.lastSync.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>` : ''}${Sync.error ? `<div class="tiny" style="color:var(--bad);margin-top:6px">${esc(Sync.error)}</div>` : ''}`;
+  }
+
+  function syncPanel(view) {
+    const cfg = Sync.config();
+    let body;
+    if (!cfg || view === 'config') {
+      body = `<p class="muted small" style="margin-top:0">כדי שהנתונים יסתנכרנו בין האייפד לאייפון, מחברים את האפליקציה לפרויקט חינמי ב-Supabase (פעם אחת):</p>
+        <ol class="small" style="padding-inline-start:20px;line-height:1.9;margin:0 0 14px">
+          <li>נרשמים ב-supabase.com ויוצרים פרויקט חדש (Free).</li>
+          <li>ב-SQL Editor מריצים את הקובץ <b>supabase/schema.sql</b> מהפרויקט.</li>
+          <li>ב-Project Settings → API מעתיקים את <b>Project URL</b> ואת המפתח <b>anon / publishable</b>.</li>
+          <li>מדביקים כאן — על כל מכשיר (או פעם אחת בקובץ js/config.js).</li>
+        </ol>
+        <div class="form-grid">
+          <label class="field full"><span>Project URL</span><input class="input num-in" id="sb-url" placeholder="https://xxxx.supabase.co" value="${esc(cfg ? cfg.url : '')}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+          <label class="field full"><span>anon / publishable key</span><input class="input num-in" id="sb-key" placeholder="eyJhbGciOi… / sb_publishable_…" value="${esc(cfg ? cfg.anonKey : '')}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        </div>
+        <div class="muted tiny" style="margin-top:8px">המפתח הציבורי בטוח לשימוש באפליקציה — הנתונים מוגנים בהרשאות שורה (RLS), וכל משתמשת רואה רק את הנתונים שלה.</div>
+        <div class="modal-f"><button class="btn primary" data-action="sb-save-config">שמירה והמשך</button>${cfg && !cfg.fromFile ? '<button class="btn danger" data-action="sb-clear-config">ניתוק</button>' : ''}<button class="btn ghost" data-action="close">ביטול</button></div>`;
+    } else if (!Sync.user) {
+      body = `<p class="muted small" style="margin-top:0">התחברי עם אותו חשבון בכל המכשירים. בפעם הראשונה — "יצירת חשבון", ואחר כך אשרי את המייל שתקבלי.</p>
+        <div class="form-grid">
+          <label class="field full"><span>אימייל</span><input class="input num-in" id="sb-email" type="email" autocomplete="username" autocapitalize="off"></label>
+          <label class="field full"><span>סיסמה</span><input class="input num-in" id="sb-pass" type="password" autocomplete="current-password"></label>
+        </div>
+        <div class="modal-f"><button class="btn primary" data-action="sb-signin">כניסה</button><button class="btn" data-action="sb-signup">יצירת חשבון</button><button class="btn ghost" data-action="sync-config">פרטי חיבור</button></div>`;
+    } else {
+      body = `<div class="card" style="box-shadow:none;background:var(--surface-2)">
+          <div class="label">מחוברת בתור</div><div style="font-weight:600;margin:4px 0 10px" class="num">${esc(Sync.user.email || '')}</div>
+          <div id="sync-live">${syncStatusHTML()}</div>
+        </div>
+        <p class="muted small">כל שינוי נשמר מיד במכשיר ונשלח לענן תוך שניות. מכשירים מחוברים מתעדכנים אוטומטית, וגם שינויים שנעשו בלי אינטרנט מתמזגים כשהחיבור חוזר.</p>
+        <div class="modal-f"><button class="btn primary" data-action="sb-sync-now">סנכרון עכשיו</button><button class="btn" data-action="sb-signout">התנתקות</button><button class="btn ghost" data-action="sync-config">פרטי חיבור</button></div>`;
+    }
+    UI.modal(`${mh('סנכרון בין מכשירים')}${body}`);
+  }
+
+  const ROUTE_ERR = (e) => {
+    const m = String((e && e.message) || e);
+    if (/Invalid login/i.test(m)) return 'אימייל או סיסמה שגויים';
+    if (/Email not confirmed/i.test(m)) return 'צריך לאשר את המייל שנשלח אלייך לפני הכניסה';
+    if (/already registered/i.test(m)) return 'החשבון כבר קיים — לחצי "כניסה"';
+    if (/Password should be/i.test(m)) return 'הסיסמה צריכה להכיל לפחות 6 תווים';
+    if (/fetch|network/i.test(m)) return 'אין חיבור לשרת — בדקי אינטרנט ופרטי חיבור';
+    return m;
+  };
+  async function sbAuth(kind) {
+    const email = document.getElementById('sb-email').value.trim(), pass = document.getElementById('sb-pass').value;
+    if (!email || !pass) { UI.toast('נא למלא אימייל וסיסמה'); return; }
+    try {
+      if (kind === 'up') {
+        const r = await Sync.signUp(email, pass);
+        if (r.needsConfirm) { UI.close(); UI.toast('נשלח אלייך מייל אישור — אשרי ואז התחברי'); return; }
+      } else await Sync.signIn(email, pass);
+      UI.close(); UI.toast('מחוברת ✓ מסנכרנת נתונים');
+    } catch (e) { UI.toast(ROUTE_ERR(e)); }
+  }
+
+  /** re-render after cloud data arrived, without interrupting typing */
+  let pendingRender = false;
+  function renderSafe() {
+    const a = document.activeElement;
+    const typing = a && document.getElementById('main').contains(a) && (a.matches('input, select, textarea') || a.isContentEditable);
+    if (typing) { pendingRender = true; return; }
+    render();
   }
 
   // ---------- demo data ----------
@@ -818,7 +904,7 @@
   // ======================================================================
   function topbar(title, eyebrow, actions = '') {
     return `<div class="topbar"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div>
-      <div class="actions">${actions}<button class="iconbtn" data-action="settings" aria-label="הגדרות">${icon('settings')}</button></div></div>`;
+      <div class="actions">${actions}${syncBadge()}<button class="iconbtn" data-action="settings" aria-label="הגדרות">${icon('settings')}</button></div></div>`;
   }
 
   const VIEWS = { dashboard: viewDashboard, roadmap: viewRoadmap, income: viewIncome, expenses: viewExpenses, insights: viewInsights };
@@ -866,7 +952,7 @@
     'save-deposit': () => {
       const s = S(), ch = document.getElementById('dp-ch').value, amount = num(document.getElementById('dp-a').value);
       if (amount <= 0) { UI.toast('נא להזין סכום'); return; }
-      s.deposits.push({ id: uid(), date: document.getElementById('dp-d').value || todayISO(), channel: ch, amount, note: document.getElementById('dp-n').value });
+      s.deposits.push({ id: uid(), u: Date.now(), date: document.getElementById('dp-d').value || todayISO(), channel: ch, amount, note: document.getElementById('dp-n').value });
       if (document.getElementById('dp-up').checked) s.assets[ch] = (+s.assets[ch] || 0) + amount;
       save(); UI.close(); render(); UI.toast('ההפקדה נשמרה');
     },
@@ -892,11 +978,11 @@
       const s = S(), merchant = document.getElementById('ex-m').value.trim(), amount = num(document.getElementById('ex-a').value);
       if (!merchant || !amount) { UI.toast('נא למלא בית עסק וסכום'); return; }
       const date = document.getElementById('ex-d').value || todayISO(), category = document.getElementById('ex-c').value;
-      s.expenses.push({ id: uid(), date, merchant, amount, category, key: `manual|${uid()}` });
+      s.expenses.push({ id: uid(), u: Date.now(), date, merchant, amount, category, key: `manual|${uid()}` });
       s.memory[normalizeMerchant(merchant)] = category;
       App.expMonth = monthKey(date); save(); UI.close(); render();
     },
-    'del-exp': (d) => { const s = S(); s.expenses = s.expenses.filter((e) => e.id !== d.id); save(); render(); },
+    'del-exp': (d) => { const s = S(); Store.markDeleted(d.id); s.expenses = s.expenses.filter((e) => e.id !== d.id); save(); render(); },
     'exp-filter': (d) => { App.expFilter = App.expFilter === d.cat && d.cat !== 'all' ? 'all' : d.cat; render(); },
     'rv-save': () => saveReview(),
     'save-settings': () => {
@@ -918,6 +1004,17 @@
     },
     'import-backup': () => document.getElementById('backup-in').click(),
     demo: () => loadDemo(),
+    'sync-panel': () => syncPanel(),
+    'sync-config': () => syncPanel('config'),
+    'sb-save-config': () => {
+      try { Sync.setConfig(document.getElementById('sb-url').value, document.getElementById('sb-key').value); syncPanel(); }
+      catch (e) { UI.toast(e.message); }
+    },
+    'sb-clear-config': () => { if (confirm('לנתק את הסנכרון במכשיר הזה? הנתונים יישארו במכשיר.')) { Sync.signOut().catch(() => {}); Sync.clearConfig(); UI.close(); render(); } },
+    'sb-signin': () => sbAuth('in'),
+    'sb-signup': () => sbAuth('up'),
+    'sb-signout': async () => { await Sync.signOut(); UI.close(); UI.toast('התנתקת — הנתונים נשארו במכשיר'); },
+    'sb-sync-now': () => Sync.syncNow(),
     reset: () => { if (confirm('למחוק את כל הנתונים? פעולה זו אינה ניתנת לביטול.')) { Store.reset(); UI.close(); render(); UI.toast('כל הנתונים נמחקו'); } }
   };
 
@@ -929,10 +1026,10 @@
     'ins-month': (d, el) => { App.insMonth = el.value; render(); },
     'exp-cat': (d, el) => {
       const s = S(), e = s.expenses.find((x) => x.id === d.id); if (!e) return;
-      e.category = el.value; s.memory[normalizeMerchant(e.merchant)] = el.value;
+      e.category = el.value; e.u = Date.now(); s.memory[normalizeMerchant(e.merchant)] = el.value;
       // apply learning to other expenses from the same merchant
       const n = normalizeMerchant(e.merchant); let cnt = 0;
-      s.expenses.forEach((x) => { if (x.id !== e.id && normalizeMerchant(x.merchant) === n && x.category !== el.value) { x.category = el.value; cnt++; } });
+      s.expenses.forEach((x) => { if (x.id !== e.id && normalizeMerchant(x.merchant) === n && x.category !== el.value) { x.category = el.value; x.u = Date.now(); cnt++; } });
       save(); render(); UI.toast(cnt ? `נלמד ✓ עודכנו עוד ${cnt} עסקאות מאותו בית עסק` : 'נלמד ✓ הקטגוריה תישמר לפעמים הבאות');
     },
     'rv-inc': (d, el) => { const r = App.review.rows.find((x) => x.id === d.id); r.include = el.checked; reviewModalKeepScroll(); },
@@ -965,6 +1062,7 @@
       const el = e.target.closest('[data-input]'); if (el && el.dataset.input === 'calc') updateCalc();
     });
     document.addEventListener('focusout', (e) => {
+      if (pendingRender) setTimeout(() => { if (pendingRender && !(document.activeElement && document.getElementById('main').contains(document.activeElement) && document.activeElement.matches('input, select, textarea, [contenteditable]'))) { pendingRender = false; render(); } }, 50);
       const el = e.target.closest && e.target.closest('[data-blur="task-edit"]'); if (!el) return;
       const t = findTask(el.dataset).find((x) => x.id === el.dataset.id); if (!t) return;
       const text = el.textContent.trim();
@@ -989,6 +1087,10 @@
 
   // ---------- boot ----------
   Store.load();
+  Sync.onStatus = onSyncStatus;
+  Sync.onRemoteChange = renderSafe;
+  Store.onChange = () => Sync.schedulePush();
+  Sync.init();
   const h = location.hash.slice(1); if (VIEWS[h]) App.view = h;
   window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v] && v !== App.view) { App.view = v; render(); } });
   wire();

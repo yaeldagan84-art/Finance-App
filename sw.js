@@ -1,8 +1,8 @@
 /* Service worker — offline app shell (cache-first, refreshed in background) */
-const CACHE = 'million-v1';
+const CACHE = 'million-v2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
-  './js/core.js', './js/importer.js', './js/charts.js', './js/app.js', './vendor/xlsx.full.min.js',
+  './js/core.js', './js/importer.js', './js/charts.js', './js/app.js', './vendor/xlsx.full.min.js', './vendor/supabase.js', './js/config.js', './js/sync.js',
   './fonts/fonts.css', './fonts/Heebo-hebrew.woff2', './fonts/Heebo-latin.woff2',
   './fonts/FrankRuhlLibre-hebrew.woff2', './fonts/FrankRuhlLibre-latin.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
