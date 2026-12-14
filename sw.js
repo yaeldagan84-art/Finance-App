@@ -1,5 +1,5 @@
 /* Service worker — offline app shell (cache-first, refreshed in background) */
-const CACHE = 'million-v2';
+const CACHE = 'million-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/core.js', './js/importer.js', './js/charts.js', './js/app.js', './vendor/xlsx.full.min.js', './vendor/supabase.js', './js/config.js', './js/sync.js',
